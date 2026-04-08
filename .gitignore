@@ -1,0 +1,24 @@
+# Secrets — never commit these
+credentials.json
+credentials_secondary.json
+*.key
+.env
+.env.*
+
+# State and log files — local only
+alerts_state.json
+alerts_log.txt
+agent_log.txt
+audit_report.json
+audit_report.txt
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+*.egg-info/
+
+# OS files
+.DS_Store
+Thumbs.db
+desktop.ini

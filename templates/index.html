@@ -1,0 +1,1028 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Movie Insights — AI Agent Dashboard</title>
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body { font-family: Arial, sans-serif; background: #0d0f18; color: #e0e0e0; min-height: 100vh; }
+
+/* Layout */
+.sidebar { position: fixed; left: 0; top: 0; bottom: 0; width: 220px; background: #12141f; border-right: 1px solid #1e2130; padding: 24px 0; z-index: 10; }
+.main { margin-left: 220px; padding: 32px; min-height: 100vh; }
+
+/* Sidebar */
+.logo { padding: 0 20px 24px; border-bottom: 1px solid #1e2130; margin-bottom: 16px; }
+.logo h2 { font-size: 16px; color: #fff; font-weight: 600; }
+.logo p { font-size: 11px; color: #555; margin-top: 2px; }
+.nav-section { padding: 8px 20px 4px; font-size: 10px; color: #444; text-transform: uppercase; letter-spacing: 1px; margin-top: 8px; }
+.nav-item { display: flex; align-items: center; gap: 10px; padding: 9px 20px; font-size: 13px; color: #888; cursor: pointer; border-left: 3px solid transparent; transition: all 0.15s; }
+.nav-item:hover { color: #ddd; background: #1a1d2a; }
+.nav-item.active { color: #818cf8; background: #1a1d2a; border-left-color: #818cf8; }
+.nav-icon { font-size: 15px; width: 18px; text-align: center; }
+
+/* Pages */
+.page { display: none; }
+.page.active { display: block; }
+
+/* Page header */
+.page-header { margin-bottom: 28px; }
+.page-header h1 { font-size: 22px; font-weight: 600; color: #fff; }
+.page-header p { font-size: 13px; color: #666; margin-top: 4px; }
+
+/* Cards */
+.card { background: #12141f; border: 1px solid #1e2130; border-radius: 12px; padding: 20px; margin-bottom: 16px; }
+.card-title { font-size: 13px; font-weight: 600; color: #aaa; margin-bottom: 16px; text-transform: uppercase; letter-spacing: 0.5px; }
+
+/* Search input */
+.search-row { display: flex; gap: 10px; margin-bottom: 20px; }
+.search-input { flex: 1; background: #1a1d2a; border: 1px solid #2a2d3a; border-radius: 8px; padding: 10px 14px; font-size: 14px; color: #e0e0e0; outline: none; }
+.search-input:focus { border-color: #818cf8; }
+.search-input::placeholder { color: #444; }
+.btn { padding: 10px 20px; border-radius: 8px; border: none; font-size: 13px; font-weight: 600; cursor: pointer; transition: opacity 0.15s; }
+.btn:hover { opacity: 0.85; }
+.btn-primary { background: #818cf8; color: #fff; }
+.btn-secondary { background: #1e2130; color: #aaa; border: 1px solid #2a2d3a; }
+.btn-green { background: #059669; color: #fff; }
+.btn-amber { background: #d97706; color: #fff; }
+
+/* Results */
+.results { display: flex; flex-direction: column; gap: 10px; }
+.result-item { background: #1a1d2a; border: 1px solid #2a2d3a; border-radius: 10px; padding: 14px 16px; cursor: pointer; transition: border-color 0.15s; }
+.result-item:hover { border-color: #818cf8; }
+.result-title { font-size: 14px; font-weight: 600; color: #e0e0e0; margin-bottom: 6px; }
+.result-meta { display: flex; gap: 10px; flex-wrap: wrap; }
+.tag { display: inline-block; padding: 2px 8px; border-radius: 99px; font-size: 11px; font-weight: 600; }
+.tag-r { background: #3d1515; color: #f87171; }
+.tag-pg13 { background: #1d2d3d; color: #60a5fa; }
+.tag-pg { background: #1d3d2d; color: #4ade80; }
+.tag-g { background: #2d2d1d; color: #fbbf24; }
+.tag-other { background: #2a2d3a; color: #888; }
+.tag-genre { background: #2a2d3a; color: #a78bfa; }
+.tag-info { background: #1d2d3d; color: #7dd3fc; }
+
+/* Stats panel */
+.stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 12px; margin-bottom: 16px; }
+.stat-box { background: #1a1d2a; border: 1px solid #2a2d3a; border-radius: 10px; padding: 14px; }
+.stat-label { font-size: 11px; color: #555; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 4px; }
+.stat-val { font-size: 20px; font-weight: 700; color: #fff; }
+.stat-sub { font-size: 11px; color: #444; margin-top: 2px; }
+
+/* Description box */
+.desc-box { background: #1a1d2a; border-left: 3px solid #818cf8; border-radius: 0 8px 8px 0; padding: 12px 16px; font-size: 13px; color: #888; line-height: 1.6; margin-top: 12px; }
+
+/* Table */
+table { width: 100%; border-collapse: collapse; }
+th { font-size: 11px; color: #555; text-transform: uppercase; letter-spacing: 0.5px; padding: 8px 12px; text-align: left; border-bottom: 1px solid #1e2130; }
+td { font-size: 13px; padding: 10px 12px; border-bottom: 1px solid #1a1d2a; color: #ccc; }
+tr:hover td { background: #1a1d2a; }
+tr:last-child td { border-bottom: none; }
+.rank-num { color: #555; font-weight: 600; }
+
+/* Audit */
+.audit-score { display: flex; align-items: center; gap: 20px; margin-bottom: 20px; }
+.score-circle { width: 80px; height: 80px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 22px; font-weight: 700; border: 3px solid; }
+.score-good { border-color: #4ade80; color: #4ade80; }
+.score-warn { border-color: #fbbf24; color: #fbbf24; }
+.score-bad  { border-color: #f87171; color: #f87171; }
+.score-meta { font-size: 13px; color: #666; line-height: 1.8; }
+.audit-section { margin-bottom: 16px; }
+.audit-section-title { font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 8px; }
+.audit-item { display: flex; gap: 10px; padding: 8px 0; border-bottom: 1px solid #1a1d2a; font-size: 13px; align-items: flex-start; }
+.audit-item:last-child { border-bottom: none; }
+.audit-ok   { color: #4ade80; font-size: 15px; flex-shrink: 0; }
+.audit-warn { color: #fbbf24; font-size: 15px; flex-shrink: 0; }
+.audit-fail { color: #f87171; font-size: 15px; flex-shrink: 0; }
+.audit-detail { margin-top: 4px; font-size: 11px; color: #555; }
+.checksum-box { background: #1a1d2a; border: 1px solid #2a2d3a; border-radius: 8px; padding: 12px; font-family: monospace; font-size: 12px; color: #6366f1; word-break: break-all; margin-top: 8px; }
+.summary-pills { display: flex; gap: 10px; margin-bottom: 20px; flex-wrap: wrap; }
+.pill { padding: 6px 16px; border-radius: 99px; font-size: 13px; font-weight: 600; }
+.pill-green { background: #052e16; color: #4ade80; border: 1px solid #166534; }
+.pill-amber { background: #2d1f00; color: #fbbf24; border: 1px solid #92400e; }
+.pill-red   { background: #2d0a0a; color: #f87171; border: 1px solid #7f1d1d; }
+
+/* Empty state */
+.empty-state { text-align: center; padding: 40px 20px; color: #444; }
+.empty-icon { font-size: 36px; margin-bottom: 10px; }
+.empty-text { font-size: 14px; }
+
+/* Loading */
+.loading { text-align: center; padding: 20px; color: #555; font-size: 13px; }
+.spinner { display: inline-block; width: 16px; height: 16px; border: 2px solid #333; border-top-color: #818cf8; border-radius: 50%; animation: spin 0.6s linear infinite; margin-right: 8px; vertical-align: middle; }
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* Genre buttons */
+.genre-pills { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
+.genre-pill { padding: 5px 14px; border-radius: 99px; font-size: 12px; cursor: pointer; background: #1a1d2a; border: 1px solid #2a2d3a; color: #888; transition: all 0.15s; }
+.genre-pill:hover, .genre-pill.active { background: #2d2f4a; border-color: #818cf8; color: #818cf8; }
+</style>
+</head>
+<body>
+
+<!-- Sidebar -->
+<div class="sidebar">
+  <div class="logo">
+    <h2>🎬 Movie Insights</h2>
+    <p>AI Agent Dashboard</p>
+  </div>
+  <div class="nav-section">Research Agent</div>
+  <div class="nav-item active" onclick="showPage('search')"><span class="nav-icon">🔍</span> Search</div>
+  <div class="nav-item" onclick="showPage('stats')"><span class="nav-icon">📊</span> Movie Stats</div>
+  <div class="nav-item" onclick="showPage('similar')"><span class="nav-icon">🔗</span> Similar Movies</div>
+  <div class="nav-item" onclick="showPage('top')"><span class="nav-icon">🏆</span> Top Movies</div>
+  <div class="nav-item" onclick="showPage('genre')"><span class="nav-icon">🎭</span> Browse by Genre</div>
+  <div class="nav-item" onclick="showPage('watchlist')"><span class="nav-icon">📌</span> Watchlist <span id="watchBadge" style="display:none;background:#6366f1;color:#fff;font-size:10px;padding:1px 6px;border-radius:99px;margin-left:4px">0</span></div>
+  <div class="nav-section">AI Agents</div>
+  <div class="nav-item" onclick="showPage('recommend')"><span class="nav-icon">🎯</span> Recommender</div>
+  <div class="nav-item" onclick="showPage('predictor')"><span class="nav-icon">🧠</span> Genre Predictor</div>
+  <div class="nav-section">Insights</div>
+  <div class="nav-item" onclick="showPage('insights')"><span class="nav-icon">💡</span> Insights</div>
+  <div class="nav-section">Alerts & Audit</div>
+  <div class="nav-item" onclick="showPage('alerts')"><span class="nav-icon">🔔</span> Alerts</div>
+  <div class="nav-item" onclick="showPage('audit')"><span class="nav-icon">🛡️</span> Run Audit</div>
+</div>
+
+<!-- Main content -->
+<div class="main">
+
+  <!-- SEARCH PAGE -->
+  <div id="page-search" class="page active">
+    <div class="page-header">
+      <h1>Search Movies</h1>
+      <p>Search across 250 IMDB top-rated films</p>
+    </div>
+    <div class="card">
+      <div class="search-row">
+        <input class="search-input" id="searchInput" placeholder="Search by title... e.g. Godfather, Dark Knight" onkeydown="if(event.key==='Enter')doSearch()">
+        <button class="btn btn-primary" onclick="doSearch()">Search</button>
+      </div>
+      <div id="searchResults"><div class="empty-state"><div class="empty-icon">🎬</div><div class="empty-text">Type a movie title to search</div></div></div>
+    </div>
+  </div>
+
+  <!-- STATS PAGE -->
+  <div id="page-stats" class="page">
+    <div class="page-header">
+      <h1>Movie Stats</h1>
+      <p>Detailed breakdown for any movie in the dataset</p>
+    </div>
+    <div class="card">
+      <div class="search-row">
+        <input class="search-input" id="statsInput" placeholder="Enter movie title... e.g. Inception" onkeydown="if(event.key==='Enter')doStats()">
+        <button class="btn btn-primary" onclick="doStats()">Get Stats</button>
+      </div>
+      <div id="statsResults"><div class="empty-state"><div class="empty-icon">📊</div><div class="empty-text">Enter a title to see detailed stats</div></div></div>
+    </div>
+  </div>
+
+  <!-- SIMILAR PAGE -->
+  <div id="page-similar" class="page">
+    <div class="page-header">
+      <h1>Similar Movies</h1>
+      <p>Find movies with matching genres</p>
+    </div>
+    <div class="card">
+      <div class="search-row">
+        <input class="search-input" id="similarInput" placeholder="Enter movie title... e.g. The Matrix" onkeydown="if(event.key==='Enter')doSimilar()">
+        <button class="btn btn-primary" onclick="doSimilar()">Find Similar</button>
+      </div>
+      <div id="similarResults"><div class="empty-state"><div class="empty-icon">🔗</div><div class="empty-text">Enter a title to find similar movies</div></div></div>
+    </div>
+  </div>
+
+  <!-- TOP PAGE -->
+  <div id="page-top" class="page">
+    <div class="page-header">
+      <h1>Top Movies</h1>
+      <p>Ranked by number of votes</p>
+    </div>
+    <div class="card">
+      <div class="search-row">
+        <select class="search-input" id="topN" style="max-width:120px">
+          <option value="10">Top 10</option>
+          <option value="25">Top 25</option>
+          <option value="50">Top 50</option>
+        </select>
+        <button class="btn btn-primary" onclick="doTop()">Load</button>
+      </div>
+      <div id="topResults"><div class="empty-state"><div class="empty-icon">🏆</div><div class="empty-text">Click Load to see top movies</div></div></div>
+    </div>
+  </div>
+
+  <!-- GENRE PAGE -->
+  <div id="page-genre" class="page">
+    <div class="page-header">
+      <h1>Browse by Genre</h1>
+      <p>Filter movies by genre</p>
+    </div>
+    <div class="card">
+      <div class="genre-pills">
+        <span class="genre-pill" onclick="selectGenre(this,'Drama')">Drama</span>
+        <span class="genre-pill" onclick="selectGenre(this,'Crime')">Crime</span>
+        <span class="genre-pill" onclick="selectGenre(this,'Action')">Action</span>
+        <span class="genre-pill" onclick="selectGenre(this,'Comedy')">Comedy</span>
+        <span class="genre-pill" onclick="selectGenre(this,'Adventure')">Adventure</span>
+        <span class="genre-pill" onclick="selectGenre(this,'Biography')">Biography</span>
+        <span class="genre-pill" onclick="selectGenre(this,'Thriller')">Thriller</span>
+        <span class="genre-pill" onclick="selectGenre(this,'Animation')">Animation</span>
+        <span class="genre-pill" onclick="selectGenre(this,'Mystery')">Mystery</span>
+        <span class="genre-pill" onclick="selectGenre(this,'War')">War</span>
+        <span class="genre-pill" onclick="selectGenre(this,'Horror')">Horror</span>
+        <span class="genre-pill" onclick="selectGenre(this,'Sci-Fi')">Sci-Fi</span>
+        <span class="genre-pill" onclick="selectGenre(this,'Romance')">Romance</span>
+        <span class="genre-pill" onclick="selectGenre(this,'Western')">Western</span>
+      </div>
+      <div id="genreResults"><div class="empty-state"><div class="empty-icon">🎭</div><div class="empty-text">Select a genre above</div></div></div>
+    </div>
+  </div>
+
+  <!-- RECOMMENDER PAGE -->
+  <div id="page-recommend" class="page">
+    <div class="page-header">
+      <h1>Recommendation Engine</h1>
+      <p>Get personalised picks based on a movie you love or your favourite genres</p>
+    </div>
+
+    <!-- Tab switcher -->
+    <div style="display:flex;gap:8px;margin-bottom:20px">
+      <button class="btn btn-primary" id="recTab1" onclick="switchRecTab(1)">🎬 Based on a Movie</button>
+      <button class="btn btn-secondary" id="recTab2" onclick="switchRecTab(2)">🎭 Based on My Genres</button>
+    </div>
+
+    <!-- Tab 1: movie-based -->
+    <div id="recPanel1">
+      <div class="card">
+        <div class="card-title">Find movies similar to one you love</div>
+        <div class="search-row">
+          <input class="search-input" id="recMovieInput" placeholder="Enter a movie title... e.g. Inception" onkeydown="if(event.key==='Enter')doRecommendByMovie()">
+          <button class="btn btn-primary" onclick="doRecommendByMovie()">Get Recommendations</button>
+        </div>
+        <div id="recMovieResults"><div class="empty-state"><div class="empty-icon">🎬</div><div class="empty-text">Enter a movie title to get recommendations</div></div></div>
+      </div>
+    </div>
+
+    <!-- Tab 2: genre-based -->
+    <div id="recPanel2" style="display:none">
+      <div class="card">
+        <div class="card-title">Select your favourite genres</div>
+        <div class="genre-pills" id="recGenrePills">
+          <span class="genre-pill" onclick="toggleRecGenre(this,'Drama')">Drama</span>
+          <span class="genre-pill" onclick="toggleRecGenre(this,'Crime')">Crime</span>
+          <span class="genre-pill" onclick="toggleRecGenre(this,'Action')">Action</span>
+          <span class="genre-pill" onclick="toggleRecGenre(this,'Comedy')">Comedy</span>
+          <span class="genre-pill" onclick="toggleRecGenre(this,'Adventure')">Adventure</span>
+          <span class="genre-pill" onclick="toggleRecGenre(this,'Biography')">Biography</span>
+          <span class="genre-pill" onclick="toggleRecGenre(this,'Thriller')">Thriller</span>
+          <span class="genre-pill" onclick="toggleRecGenre(this,'Animation')">Animation</span>
+          <span class="genre-pill" onclick="toggleRecGenre(this,'Mystery')">Mystery</span>
+          <span class="genre-pill" onclick="toggleRecGenre(this,'War')">War</span>
+          <span class="genre-pill" onclick="toggleRecGenre(this,'Horror')">Horror</span>
+          <span class="genre-pill" onclick="toggleRecGenre(this,'Sci-Fi')">Sci-Fi</span>
+          <span class="genre-pill" onclick="toggleRecGenre(this,'Romance')">Romance</span>
+          <span class="genre-pill" onclick="toggleRecGenre(this,'Western')">Western</span>
+        </div>
+        <div style="margin-bottom:12px">
+          <span style="font-size:12px;color:#555">Exclude content rating (optional):</span>
+          <select id="recExcludeRating" class="search-input" style="max-width:120px;margin-left:8px;flex:none">
+            <option value="">None</option>
+            <option value="R">Exclude R</option>
+            <option value="PG-13">Exclude PG-13</option>
+          </select>
+        </div>
+        <button class="btn btn-primary" onclick="doRecommendByGenre()">Get Personalised Picks</button>
+        <div id="recGenreResults" style="margin-top:16px"><div class="empty-state"><div class="empty-icon">🎭</div><div class="empty-text">Select genres above and click Get Personalised Picks</div></div></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- WATCHLIST PAGE -->
+  <div id="page-watchlist" class="page">
+    <div class="page-header">
+      <h1>Watchlist</h1>
+      <p>Movies you want to watch — add from anywhere, track your progress</p>
+    </div>
+
+    <!-- Add movie -->
+    <div class="card" style="margin-bottom:16px">
+      <div class="card-title">Add a movie</div>
+      <div class="search-row">
+        <input class="search-input" id="watchlistSearchInput" placeholder="Search for a movie to add..." oninput="watchlistSearch(this.value)">
+      </div>
+      <div id="watchlistSearchResults"></div>
+    </div>
+
+    <!-- Stats row -->
+    <div class="stats-grid" style="margin-bottom:16px" id="watchlistStats" style="display:none">
+      <div class="stat-box"><div class="stat-label">Total</div><div class="stat-val" id="wlTotal">0</div></div>
+      <div class="stat-box"><div class="stat-label">Watched</div><div class="stat-val" style="color:#4ade80" id="wlWatched">0</div></div>
+      <div class="stat-box"><div class="stat-label">Unwatched</div><div class="stat-val" style="color:#fbbf24" id="wlUnwatched">0</div></div>
+      <div class="stat-box"><div class="stat-label">Progress</div><div class="stat-val" id="wlProgress">0%</div></div>
+    </div>
+
+    <!-- Filter tabs -->
+    <div style="display:flex;gap:8px;margin-bottom:16px">
+      <button class="btn btn-primary" id="wlTab-all"     onclick="filterWatchlist('all')">All</button>
+      <button class="btn btn-secondary" id="wlTab-unwatched" onclick="filterWatchlist('unwatched')">Unwatched</button>
+      <button class="btn btn-secondary" id="wlTab-watched"   onclick="filterWatchlist('watched')">Watched</button>
+      <button class="btn btn-secondary" style="margin-left:auto;background:#2d0a0a;color:#f87171;border-color:#7f1d1d" onclick="clearWatchlist()">Clear All</button>
+    </div>
+
+    <div id="watchlistItems"><div class="empty-state"><div class="empty-icon">📌</div><div class="empty-text">Your watchlist is empty — search for a movie above to add it</div></div></div>
+  </div>
+
+  <!-- GENRE PREDICTOR PAGE -->
+  <div id="page-predictor" class="page">
+    <div class="page-header">
+      <h1>Genre Predictor</h1>
+      <p>Pick a movie — the AI predicts what genre its sequel would most likely be</p>
+    </div>
+    <div class="card">
+      <div class="card-title">Select a movie to predict its sequel genre</div>
+      <div class="search-row">
+        <input class="search-input" id="predictorInput" placeholder="Enter a movie title... e.g. The Godfather" onkeydown="if(event.key==='Enter')doPredict()">
+        <button class="btn btn-primary" onclick="doPredict()">Predict Sequel Genre</button>
+      </div>
+      <div id="predictorResults"><div class="empty-state"><div class="empty-icon">🧠</div><div class="empty-text">Enter a movie title to predict its sequel genre</div></div></div>
+    </div>
+  </div>
+
+  <!-- INSIGHTS PAGE -->
+  <div id="page-insights" class="page">
+    <div class="page-header">
+      <h1>Insights</h1>
+      <p>Patterns, rankings, and key findings from your movie dataset</p>
+    </div>
+    <div class="card" style="margin-bottom:16px">
+      <button class="btn btn-primary" onclick="doInsights()" id="insightsBtn">▶ Generate Insights</button>
+      <span style="font-size:12px;color:#555;margin-left:12px">Analyses genres, budgets, runtimes, ratings and more</span>
+    </div>
+    <div id="insightsResults"><div class="empty-state"><div class="empty-icon">💡</div><div class="empty-text">Click "Generate Insights" to analyse your dataset</div></div></div>
+  </div>
+
+  <!-- ALERTS PAGE -->
+  <div id="page-alerts" class="page">
+    <div class="page-header">
+      <h1>Alerts</h1>
+      <p>Anomaly detection, data quality checks, and change monitoring</p>
+    </div>
+    <div class="card" style="margin-bottom:16px">
+      <button class="btn btn-amber" onclick="doAlerts()" id="alertsBtn">▶ Run Alerts</button>
+      <span style="font-size:12px;color:#555;margin-left:12px">Checks for anomalies, missing data, duplicates, and dataset changes</span>
+    </div>
+    <div id="alertsResults"><div class="empty-state"><div class="empty-icon">🔔</div><div class="empty-text">Click "Run Alerts" to scan the dataset</div></div></div>
+  </div>
+
+  <!-- AUDIT PAGE -->
+  <div id="page-audit" class="page">
+    <div class="page-header">
+      <h1>Audit Agent</h1>
+      <p>Data integrity checks, anomaly detection, and SHA-256 tamper verification</p>
+    </div>
+    <div class="card" style="margin-bottom:16px">
+      <button class="btn btn-green" onclick="doAudit()" id="auditBtn">▶ Run Full Audit</button>
+      <span style="font-size:12px;color:#555;margin-left:12px">Runs 7 checks across the full dataset</span>
+    </div>
+    <div id="auditResults"><div class="empty-state"><div class="empty-icon">🛡️</div><div class="empty-text">Click "Run Full Audit" to analyse the dataset</div></div></div>
+  </div>
+
+</div>
+
+<script>
+function showPage(name) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+  document.getElementById('page-' + name).classList.add('active');
+  event.currentTarget.classList.add('active');
+}
+
+function ratingTag(r) {
+  const map = {'R':'tag-r','PG-13':'tag-pg13','PG':'tag-pg','G':'tag-g'};
+  return `<span class="tag ${map[r]||'tag-other'}">${r||'?'}</span>`;
+}
+
+function genreTags(g) {
+  try {
+    return JSON.parse(g.replace(/'/g,'"')).slice(0,3).map(x=>`<span class="tag tag-genre">${x}</span>`).join(' ');
+  } catch { return ''; }
+}
+
+async function doSearch() {
+  const q = document.getElementById('searchInput').value.trim();
+  if (!q) return;
+  document.getElementById('searchResults').innerHTML = '<div class="loading"><span class="spinner"></span>Searching...</div>';
+  const res = await fetch('/api/search', {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({query:q})});
+  const data = await res.json();
+  if (!data.length) {
+    document.getElementById('searchResults').innerHTML = '<div class="empty-state"><div class="empty-text">No results found</div></div>';
+    return;
+  }
+  document.getElementById('searchResults').innerHTML = '<div class="results">' +
+    data.map(r => {
+      const inList = watchlist.some(w => w.title === r.title);
+      return `<div class="result-item">
+        <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:10px">
+          <div>
+            <div class="result-title">${r.title}</div>
+            <div class="result-meta">${ratingTag(r.content_rating)} ${genreTags(r.genres)}
+              <span class="tag tag-info">⏱ ${r.runtime} min</span>
+              <span class="tag tag-info">👍 ${r.votes}</span>
+              <span class="tag tag-info">💰 ${r.budget}</span>
+            </div>
+          </div>
+          ${inList
+            ? `<span style="font-size:11px;color:#4ade80;padding:3px 10px;border:1px solid #166534;border-radius:99px;flex-shrink:0;white-space:nowrap">✓ In Watchlist</span>`
+            : `<button class="btn btn-secondary" style="padding:5px 12px;font-size:12px;flex-shrink:0;white-space:nowrap" onclick="addToWatchlist(${JSON.stringify(r).replace(/"/g,'&quot;')});this.outerHTML='<span style=\\'font-size:11px;color:#4ade80;padding:3px 10px;border:1px solid #166534;border-radius:99px;flex-shrink:0\\'>✓ Added</span>'">+ Watchlist</button>`
+          }
+        </div>
+      </div>`;
+    }).join('') + '</div>';
+}
+
+async function doStats() {
+  const q = document.getElementById('statsInput').value.trim();
+  if (!q) return;
+  document.getElementById('statsResults').innerHTML = '<div class="loading"><span class="spinner"></span>Loading...</div>';
+  const res = await fetch('/api/stats', {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({title:q})});
+  const d = await res.json();
+  if (d.error) { document.getElementById('statsResults').innerHTML = `<div class="empty-state"><div class="empty-text">${d.error}</div></div>`; return; }
+  document.getElementById('statsResults').innerHTML = `
+    <div style="margin-bottom:8px">${ratingTag(d.content_rating)} ${genreTags(d.genres)}</div>
+    <div class="stats-grid">
+      <div class="stat-box"><div class="stat-label">Runtime</div><div class="stat-val">${d.runtime}</div></div>
+      <div class="stat-box"><div class="stat-label">Votes</div><div class="stat-val">${d.votes}</div></div>
+      <div class="stat-box"><div class="stat-label">Popularity Rank</div><div class="stat-val" style="color:#818cf8">${d.vote_percentile}</div></div>
+      <div class="stat-box"><div class="stat-label">Budget</div><div class="stat-val">${d.budget}</div></div>
+    </div>
+    <div class="desc-box">${d.description}</div>`;
+}
+
+async function doSimilar() {
+  const q = document.getElementById('similarInput').value.trim();
+  if (!q) return;
+  document.getElementById('similarResults').innerHTML = '<div class="loading"><span class="spinner"></span>Finding similar movies...</div>';
+  const res = await fetch('/api/similar', {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({title:q})});
+  const data = await res.json();
+  if (!data.length) { document.getElementById('similarResults').innerHTML = '<div class="empty-state"><div class="empty-text">No similar movies found</div></div>'; return; }
+  document.getElementById('similarResults').innerHTML = '<div class="results">' +
+    data.map(r => `<div class="result-item">
+      <div class="result-title">${r.title}</div>
+      <div class="result-meta">${genreTags(r.genres)}
+        <span class="tag tag-info">👍 ${r.votes}</span>
+        <span class="tag" style="background:#2d1f4a;color:#a78bfa">${r.overlap} shared genre${r.overlap>1?'s':''}</span>
+      </div></div>`).join('') + '</div>';
+}
+
+async function doTop() {
+  const n = document.getElementById('topN').value;
+  document.getElementById('topResults').innerHTML = '<div class="loading"><span class="spinner"></span>Loading...</div>';
+  const res = await fetch('/api/top', {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({n})});
+  const data = await res.json();
+  document.getElementById('topResults').innerHTML = `<table>
+    <thead><tr><th>#</th><th>Title</th><th>Rating</th><th>Genres</th><th>Votes</th></tr></thead>
+    <tbody>${data.map(r=>`<tr>
+      <td class="rank-num">${r.rank}</td>
+      <td style="color:#e0e0e0;font-weight:500">${r.title}</td>
+      <td>${ratingTag(r.content_rating)}</td>
+      <td>${genreTags(r.genres)}</td>
+      <td style="color:#818cf8;font-weight:600">${r.votes}</td>
+    </tr>`).join('')}</tbody></table>`;
+}
+
+function selectGenre(el, genre) {
+  document.querySelectorAll('.genre-pill').forEach(p=>p.classList.remove('active'));
+  el.classList.add('active');
+  doGenre(genre);
+}
+
+async function doGenre(genre) {
+  document.getElementById('genreResults').innerHTML = '<div class="loading"><span class="spinner"></span>Loading...</div>';
+  const res = await fetch('/api/genre', {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({genre})});
+  const data = await res.json();
+  if (!data.length) { document.getElementById('genreResults').innerHTML = '<div class="empty-state"><div class="empty-text">No movies found</div></div>'; return; }
+  document.getElementById('genreResults').innerHTML = `<p style="font-size:12px;color:#555;margin-bottom:12px">${data.length} movies in <strong style="color:#818cf8">${genre}</strong></p>
+    <div class="results">${data.map(r=>`<div class="result-item">
+      <div class="result-title">${r.title}</div>
+      <div class="result-meta">${ratingTag(r.content_rating)} ${genreTags(r.genres)} <span class="tag tag-info">👍 ${r.votes}</span></div>
+    </div>`).join('')}</div>`;
+}
+
+// ── WATCHLIST ─────────────────────────────────────────────────
+let watchlist = JSON.parse(localStorage.getItem('movieWatchlist') || '[]');
+let wlFilter  = 'all';
+let wlSearchTimeout = null;
+
+function saveWatchlist() {
+  localStorage.setItem('movieWatchlist', JSON.stringify(watchlist));
+  updateWatchBadge();
+}
+
+function updateWatchBadge() {
+  const badge = document.getElementById('watchBadge');
+  if (watchlist.length > 0) {
+    badge.style.display = 'inline';
+    badge.textContent   = watchlist.length;
+  } else {
+    badge.style.display = 'none';
+  }
+}
+
+function watchlistSearch(query) {
+  clearTimeout(wlSearchTimeout);
+  if (!query.trim()) { document.getElementById('watchlistSearchResults').innerHTML = ''; return; }
+  wlSearchTimeout = setTimeout(async () => {
+    const res  = await fetch('/api/search', {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({query})});
+    const data = await res.json();
+    if (!data.length) { document.getElementById('watchlistSearchResults').innerHTML = '<div style="font-size:13px;color:#555;padding:8px 0">No results</div>'; return; }
+    document.getElementById('watchlistSearchResults').innerHTML =
+      '<div style="display:flex;flex-direction:column;gap:6px;margin-top:8px">' +
+      data.map(r => {
+        const inList = watchlist.some(w => w.title === r.title);
+        return `<div style="display:flex;align-items:center;justify-content:space-between;padding:10px 12px;background:#1a1d2a;border-radius:8px;border:1px solid #2a2d3a">
+          <div>
+            <div style="font-size:14px;font-weight:600;color:#e0e0e0">${r.title}</div>
+            <div style="margin-top:4px">${ratingTag(r.content_rating)} ${genreTags(r.genres)} <span class="tag tag-info">⏱ ${r.runtime} min</span></div>
+          </div>
+          ${inList
+            ? `<span style="font-size:12px;color:#4ade80;padding:4px 10px;border:1px solid #166534;border-radius:99px">✓ Added</span>`
+            : `<button class="btn btn-primary" style="padding:6px 14px;font-size:12px" onclick="addToWatchlist(${JSON.stringify(r).replace(/"/g,'&quot;')})">+ Add</button>`
+          }
+        </div>`;
+      }).join('') + '</div>';
+  }, 300);
+}
+
+function addToWatchlist(movie) {
+  if (watchlist.some(w => w.title === movie.title)) return;
+  watchlist.push({ ...movie, watched: false, added_at: new Date().toLocaleDateString(), note: '' });
+  saveWatchlist();
+  renderWatchlist();
+  // Re-run search to update button state
+  watchlistSearch(document.getElementById('watchlistSearchInput').value);
+}
+
+function toggleWatched(title) {
+  const item = watchlist.find(w => w.title === title);
+  if (item) { item.watched = !item.watched; saveWatchlist(); renderWatchlist(); }
+}
+
+function removeFromWatchlist(title) {
+  watchlist = watchlist.filter(w => w.title !== title);
+  saveWatchlist();
+  renderWatchlist();
+}
+
+function saveNote(title, note) {
+  const item = watchlist.find(w => w.title === title);
+  if (item) { item.note = note; saveWatchlist(); }
+}
+
+function filterWatchlist(f) {
+  wlFilter = f;
+  ['all','unwatched','watched'].forEach(tab => {
+    document.getElementById('wlTab-'+tab).className = 'btn ' + (tab===f ? 'btn-primary' : 'btn-secondary');
+  });
+  renderWatchlist();
+}
+
+function clearWatchlist() {
+  if (!watchlist.length) return;
+  if (confirm(`Remove all ${watchlist.length} movies from your watchlist?`)) {
+    watchlist = [];
+    saveWatchlist();
+    renderWatchlist();
+  }
+}
+
+function renderWatchlist() {
+  const watched   = watchlist.filter(w =>  w.watched).length;
+  const unwatched = watchlist.filter(w => !w.watched).length;
+  const pct       = watchlist.length ? Math.round(watched/watchlist.length*100) : 0;
+
+  document.getElementById('wlTotal').textContent    = watchlist.length;
+  document.getElementById('wlWatched').textContent  = watched;
+  document.getElementById('wlUnwatched').textContent = unwatched;
+  document.getElementById('wlProgress').textContent = pct + '%';
+
+  let filtered = watchlist;
+  if (wlFilter === 'watched')   filtered = watchlist.filter(w =>  w.watched);
+  if (wlFilter === 'unwatched') filtered = watchlist.filter(w => !w.watched);
+
+  if (!watchlist.length) {
+    document.getElementById('watchlistItems').innerHTML = '<div class="empty-state"><div class="empty-icon">📌</div><div class="empty-text">Your watchlist is empty — search for a movie above to add it</div></div>';
+    return;
+  }
+  if (!filtered.length) {
+    document.getElementById('watchlistItems').innerHTML = `<div class="empty-state"><div class="empty-icon">📌</div><div class="empty-text">No ${wlFilter} movies</div></div>`;
+    return;
+  }
+
+  // Progress bar
+  const progressBar = watchlist.length ? `
+    <div style="margin-bottom:16px">
+      <div style="display:flex;justify-content:space-between;font-size:12px;color:#555;margin-bottom:6px">
+        <span>Overall progress</span><span>${watched} of ${watchlist.length} watched</span>
+      </div>
+      <div style="background:#1a1d2a;border-radius:4px;height:8px">
+        <div style="width:${pct}%;background:linear-gradient(90deg,#4ade80,#22d3ee);border-radius:4px;height:8px;transition:width 0.4s"></div>
+      </div>
+    </div>` : '';
+
+  document.getElementById('watchlistItems').innerHTML = progressBar +
+    '<div style="display:flex;flex-direction:column;gap:10px">' +
+    filtered.map(item => `
+      <div style="background:#12141f;border:1px solid ${item.watched ? '#166534' : '#2a2d3a'};border-radius:12px;padding:16px;transition:border-color 0.2s">
+        <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:12px">
+          <div style="flex:1">
+            <div style="display:flex;align-items:center;gap:8px;margin-bottom:6px">
+              <span style="font-size:15px;font-weight:600;color:${item.watched ? '#888' : '#e0e0e0'};${item.watched ? 'text-decoration:line-through' : ''}">${item.title}</span>
+              ${item.watched ? '<span style="font-size:11px;color:#4ade80;padding:1px 8px;background:#052e16;border-radius:99px;border:1px solid #166534">✓ Watched</span>' : ''}
+            </div>
+            <div style="margin-bottom:8px">${ratingTag(item.content_rating)} ${genreTags(item.genres)} <span class="tag tag-info">⏱ ${item.runtime} min</span> <span class="tag tag-info">👍 ${item.votes}</span></div>
+            <input
+              style="width:100%;background:#1a1d2a;border:1px solid #2a2d3a;border-radius:6px;padding:6px 10px;font-size:12px;color:#888;outline:none"
+              placeholder="Add a note... (e.g. 'Recommended by John', 'Watch with subtitles')"
+              value="${item.note || ''}"
+              onchange="saveNote('${item.title.replace(/'/g,"\\'")}', this.value)"
+            >
+            <div style="font-size:11px;color:#444;margin-top:6px">Added: ${item.added_at}</div>
+          </div>
+          <div style="display:flex;flex-direction:column;gap:6px;flex-shrink:0">
+            <button class="btn" style="padding:6px 12px;font-size:12px;background:${item.watched ? '#1a1d2a' : '#052e16'};color:${item.watched ? '#888' : '#4ade80'};border:1px solid ${item.watched ? '#2a2d3a' : '#166534'}" onclick="toggleWatched('${item.title.replace(/'/g,"\\'")}')">
+              ${item.watched ? '↩ Unwatch' : '✓ Mark Watched'}
+            </button>
+            <button class="btn btn-secondary" style="padding:6px 12px;font-size:12px;color:#f87171;border-color:#7f1d1d" onclick="removeFromWatchlist('${item.title.replace(/'/g,"\\'")}')">Remove</button>
+          </div>
+        </div>
+      </div>`).join('') + '</div>';
+}
+
+// Init watchlist badge on load
+updateWatchBadge();
+
+// ── RECOMMENDER ──────────────────────────────────────────────
+let selectedRecGenres = [];
+
+function switchRecTab(n) {
+  document.getElementById('recPanel1').style.display = n===1 ? 'block' : 'none';
+  document.getElementById('recPanel2').style.display = n===2 ? 'block' : 'none';
+  document.getElementById('recTab1').className = 'btn ' + (n===1 ? 'btn-primary' : 'btn-secondary');
+  document.getElementById('recTab2').className = 'btn ' + (n===2 ? 'btn-primary' : 'btn-secondary');
+}
+
+function toggleRecGenre(el, genre) {
+  el.classList.toggle('active');
+  if (selectedRecGenres.includes(genre)) {
+    selectedRecGenres = selectedRecGenres.filter(g => g !== genre);
+  } else {
+    selectedRecGenres.push(genre);
+  }
+}
+
+function recCard(r) {
+  const inList = watchlist.some(w => w.title === r.title);
+  const matchBar = `<div style="display:flex;align-items:center;gap:6px;margin-top:6px">
+    <div style="font-size:11px;color:#555;width:80px">Match score</div>
+    <div style="flex:1;background:#1a1d2a;border-radius:4px;height:6px">
+      <div style="width:${r.match_pct}%;background:#818cf8;border-radius:4px;height:6px"></div>
+    </div>
+    <div style="font-size:11px;color:#818cf8;width:30px;text-align:right">${r.match_pct}%</div>
+  </div>`;
+  return `<div class="result-item">
+    <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:10px">
+      <div style="flex:1">
+        <div class="result-title">${r.title}</div>
+        <div class="result-meta">${ratingTag(r.content_rating)} ${genreTags(r.genres)}
+          <span class="tag tag-info">👍 ${r.votes}</span>
+          <span class="tag tag-info">⏱ ${r.runtime} min</span>
+        </div>
+        ${matchBar}
+        <div style="font-size:12px;color:#555;margin-top:6px">${r.reason}</div>
+      </div>
+      ${inList
+        ? `<span style="font-size:11px;color:#4ade80;padding:3px 10px;border:1px solid #166534;border-radius:99px;flex-shrink:0">✓ Added</span>`
+        : `<button class="btn btn-secondary" style="padding:5px 12px;font-size:12px;flex-shrink:0" onclick="addToWatchlist(${JSON.stringify(r).replace(/"/g,'&quot;')});this.outerHTML='<span style=\\'font-size:11px;color:#4ade80;padding:3px 10px;border:1px solid #166534;border-radius:99px;flex-shrink:0\\'>✓ Added</span>'">+ Watchlist</button>`
+      }
+    </div>
+  </div>`;
+}
+
+async function doRecommendByMovie() {
+  const q = document.getElementById('recMovieInput').value.trim();
+  if (!q) return;
+  document.getElementById('recMovieResults').innerHTML = '<div class="loading"><span class="spinner"></span>Finding recommendations...</div>';
+  const res = await fetch('/api/recommend/movie', {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({title:q})});
+  const d = await res.json();
+  if (d.error) { document.getElementById('recMovieResults').innerHTML = `<div class="empty-state"><div class="empty-text">${d.error}</div></div>`; return; }
+  document.getElementById('recMovieResults').innerHTML = `
+    <div style="margin-bottom:12px;padding:12px;background:#1a1d2a;border-radius:8px;border-left:3px solid #818cf8">
+      <div style="font-size:12px;color:#888">Because you liked</div>
+      <div style="font-size:15px;font-weight:600;color:#fff;margin-top:2px">${d.seed_title}</div>
+      <div style="font-size:12px;color:#555;margin-top:4px">${genreTags(d.seed_genres)} ${ratingTag(d.seed_rating)}</div>
+    </div>
+    <div class="results">${d.recommendations.map(recCard).join('')}</div>`;
+}
+
+async function doRecommendByGenre() {
+  if (!selectedRecGenres.length) { alert('Please select at least one genre'); return; }
+  const exclude = document.getElementById('recExcludeRating').value;
+  document.getElementById('recGenreResults').innerHTML = '<div class="loading"><span class="spinner"></span>Building your personalised list...</div>';
+  const res = await fetch('/api/recommend/genre', {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({genres:selectedRecGenres, exclude_rating:exclude})});
+  const d = await res.json();
+  if (d.error) { document.getElementById('recGenreResults').innerHTML = `<div class="empty-state"><div class="empty-text">${d.error}</div></div>`; return; }
+  document.getElementById('recGenreResults').innerHTML = `
+    <div style="margin-bottom:12px;font-size:13px;color:#666">
+      Showing top picks matching: ${selectedRecGenres.map(g=>`<span class="tag tag-genre" style="margin:0 2px">${g}</span>`).join('')}
+      ${exclude ? `<span style="color:#f87171;margin-left:6px">· Excluding ${exclude}</span>` : ''}
+    </div>
+    <div class="results">${d.recommendations.map(recCard).join('')}</div>`;
+}
+
+// ── GENRE PREDICTOR ───────────────────────────────────────────
+async function doPredict() {
+  const q = document.getElementById('predictorInput').value.trim();
+  if (!q) return;
+  document.getElementById('predictorResults').innerHTML = '<div class="loading"><span class="spinner"></span>Analysing movie and predicting...</div>';
+  const res = await fetch('/api/predict/genre', {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({title:q})});
+  const d = await res.json();
+  if (d.error) { document.getElementById('predictorResults').innerHTML = `<div class="empty-state"><div class="empty-text">${d.error}</div></div>`; return; }
+
+  document.getElementById('predictorResults').innerHTML = `
+    <!-- Original movie card -->
+    <div style="padding:14px;background:#1a1d2a;border-radius:10px;border:1px solid #2a2d3a;margin-bottom:20px">
+      <div style="font-size:11px;color:#555;text-transform:uppercase;letter-spacing:0.5px;margin-bottom:6px">Original Movie</div>
+      <div style="font-size:16px;font-weight:600;color:#fff">${d.original.title}</div>
+      <div style="margin-top:6px">${genreTags(d.original.genres)} ${ratingTag(d.original.rating)}</div>
+      <div style="font-size:12px;color:#666;margin-top:6px">${d.original.runtime} min · ${d.original.votes} votes · ${d.original.budget}</div>
+    </div>
+
+    <!-- Arrow -->
+    <div style="text-align:center;font-size:22px;color:#444;margin-bottom:16px">↓</div>
+
+    <!-- Sequel prediction -->
+    <div style="padding:20px;background:#1a1d2a;border-radius:10px;border:2px solid #6366f1;margin-bottom:16px">
+      <div style="font-size:11px;color:#818cf8;text-transform:uppercase;letter-spacing:0.5px;margin-bottom:8px">🧠 Predicted Sequel Genre</div>
+      <div style="font-size:26px;font-weight:700;color:#fff;margin-bottom:8px">${d.prediction.primary_genre}</div>
+      <div style="font-size:13px;color:#888;margin-bottom:16px">${d.prediction.reasoning}</div>
+
+      <!-- Confidence bars -->
+      <div style="font-size:11px;color:#555;text-transform:uppercase;letter-spacing:0.5px;margin-bottom:8px">Genre probability breakdown</div>
+      ${d.prediction.genre_scores.map(g => `
+        <div style="display:flex;align-items:center;gap:10px;margin-bottom:8px">
+          <div style="width:110px;font-size:13px;color:${g.genre===d.prediction.primary_genre?'#e0e0e0':'#888'};font-weight:${g.genre===d.prediction.primary_genre?'600':'400'}">${g.genre}</div>
+          <div style="flex:1;background:#0d0f18;border-radius:4px;height:10px">
+            <div style="width:${g.score}%;background:${g.genre===d.prediction.primary_genre?'#6366f1':'#2a2d3a'};border-radius:4px;height:10px;transition:width 0.5s"></div>
+          </div>
+          <div style="width:40px;font-size:12px;color:${g.genre===d.prediction.primary_genre?'#818cf8':'#555'};text-align:right">${g.score}%</div>
+        </div>`).join('')}
+    </div>
+
+    <!-- Sequel suggestions -->
+    <div class="card">
+      <div class="card-title">📽 Similar Sequel Patterns in the Dataset</div>
+      <p style="font-size:12px;color:#666;margin-bottom:12px">Movies that followed a similar genre evolution</p>
+      <div class="results">${d.sequel_examples.map(r=>`
+        <div class="result-item">
+          <div class="result-title">${r.title}</div>
+          <div class="result-meta">${genreTags(r.genres)} ${ratingTag(r.content_rating)}
+            <span class="tag tag-info">👍 ${r.votes}</span>
+          </div>
+          <div style="font-size:12px;color:#555;margin-top:4px">${r.note}</div>
+        </div>`).join('')}
+    </div>
+
+    <!-- Interview note -->
+    <div style="margin-top:16px;padding:12px 16px;border-left:3px solid #f59e0b;background:#1a1d2a;border-radius:0 8px 8px 0;font-size:12px;color:#888">
+      <strong style="color:#fbbf24">How this works:</strong> The predictor analyses the original movie's genre mix, budget tier, content rating, and vote popularity. It then uses weighted scoring against genre co-occurrence patterns in the dataset to predict which genres most commonly follow in sequels and franchises.
+    </div>`;
+}
+
+async function doInsights() {
+  document.getElementById('insightsBtn').disabled = true;
+  document.getElementById('insightsResults').innerHTML = '<div class="loading"><span class="spinner"></span>Analysing dataset...</div>';
+  const res = await fetch('/api/insights', {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({})});
+  const d = await res.json();
+  if (d.error) { document.getElementById('insightsResults').innerHTML = `<div class="empty-state"><div class="empty-text">${d.error}</div></div>`; document.getElementById('insightsBtn').disabled=false; return; }
+
+  document.getElementById('insightsResults').innerHTML = `
+
+    <!-- Summary stats -->
+    <div class="stats-grid" style="margin-bottom:16px">
+      <div class="stat-box"><div class="stat-label">Total Movies</div><div class="stat-val">${d.total_rows}</div></div>
+      <div class="stat-box"><div class="stat-label">Avg Votes</div><div class="stat-val">${d.avg_votes}</div></div>
+      <div class="stat-box"><div class="stat-label">Avg Budget</div><div class="stat-val">${d.avg_budget}</div></div>
+      <div class="stat-box"><div class="stat-label">Avg Runtime</div><div class="stat-val">${d.avg_runtime} min</div></div>
+      <div class="stat-box"><div class="stat-label">Top Genre</div><div class="stat-val" style="font-size:16px">${d.top_genre}</div></div>
+      <div class="stat-box"><div class="stat-label">Budget Anomalies</div><div class="stat-val" style="color:#fbbf24">${d.budget_anomaly_count}</div></div>
+    </div>
+
+    <!-- Top 10 -->
+    <div class="card">
+      <div class="card-title">🏆 Top 10 Most Voted Movies</div>
+      <table>
+        <thead><tr><th>#</th><th>Title</th><th>Rating</th><th>Votes</th></tr></thead>
+        <tbody>${d.top10.map(r=>`<tr>
+          <td class="rank-num">${r.rank}</td>
+          <td style="color:#e0e0e0;font-weight:500">${r.title}</td>
+          <td>${ratingTag(r.content_rating)}</td>
+          <td style="color:#818cf8;font-weight:600">${r.votes}</td>
+        </tr>`).join('')}</tbody>
+      </table>
+    </div>
+
+    <!-- Genre breakdown -->
+    <div class="card">
+      <div class="card-title">🎭 Genre Breakdown — Avg Votes</div>
+      ${d.genre_stats.map(g=>`
+        <div style="display:flex;align-items:center;gap:12px;padding:7px 0;border-bottom:1px solid #1a1d2a">
+          <div style="width:120px;font-size:13px;color:#ccc">${g.genre}</div>
+          <div style="flex:1;background:#1a1d2a;border-radius:4px;height:8px">
+            <div style="width:${g.pct}%;background:#6366f1;border-radius:4px;height:8px"></div>
+          </div>
+          <div style="width:90px;font-size:12px;color:#888;text-align:right">${g.avg_votes} avg</div>
+          <div style="width:60px;font-size:12px;color:#555;text-align:right">${g.count} films</div>
+        </div>`).join('')}
+    </div>
+
+    <!-- Content rating -->
+    <div class="card">
+      <div class="card-title">🔞 Content Rating Distribution</div>
+      ${d.rating_stats.map(r=>`
+        <div style="display:flex;align-items:center;gap:12px;padding:7px 0;border-bottom:1px solid #1a1d2a">
+          <div style="width:80px">${ratingTag(r.rating)}</div>
+          <div style="flex:1;background:#1a1d2a;border-radius:4px;height:8px">
+            <div style="width:${r.pct}%;background:#f59e0b;border-radius:4px;height:8px"></div>
+          </div>
+          <div style="width:70px;font-size:12px;color:#888;text-align:right">${r.count} movies</div>
+          <div style="width:50px;font-size:12px;color:#555;text-align:right">${r.pct}%</div>
+        </div>`).join('')}
+    </div>
+
+    <!-- Runtime sweet spot -->
+    <div class="card">
+      <div class="card-title">⏱ Runtime Sweet Spot</div>
+      ${d.runtime_stats.map(r=>`
+        <div style="display:flex;align-items:center;gap:12px;padding:7px 0;border-bottom:1px solid #1a1d2a">
+          <div style="width:120px;font-size:13px;color:#ccc">${r.bucket}</div>
+          <div style="flex:1;background:#1a1d2a;border-radius:4px;height:8px">
+            <div style="width:${r.pct}%;background:#10b981;border-radius:4px;height:8px"></div>
+          </div>
+          <div style="width:90px;font-size:12px;color:#888;text-align:right">${r.avg_votes} avg</div>
+          <div style="width:60px;font-size:12px;color:#555;text-align:right">${r.count} films</div>
+        </div>`).join('')}
+    </div>
+
+    <!-- Budget efficiency -->
+    <div class="card">
+      <div class="card-title">💰 Top 5 Most Vote-Efficient Movies (votes per $1M budget)</div>
+      <table>
+        <thead><tr><th>Title</th><th>Budget</th><th>Votes</th><th>Efficiency</th></tr></thead>
+        <tbody>${d.efficiency.map(r=>`<tr>
+          <td style="color:#e0e0e0">${r.title}</td>
+          <td style="color:#888">${r.budget}</td>
+          <td style="color:#818cf8">${r.votes}</td>
+          <td style="color:#4ade80;font-weight:600">${r.efficiency}</td>
+        </tr>`).join('')}</tbody>
+      </table>
+    </div>
+
+    <!-- Key findings -->
+    <div class="card">
+      <div class="card-title">🔍 Key Findings</div>
+      ${d.findings.map(f=>`
+        <div class="audit-item">
+          <span style="color:#818cf8;font-size:15px;flex-shrink:0">→</span>
+          <div style="font-size:13px;color:#ccc">${f}</div>
+        </div>`).join('')}
+    </div>`;
+
+  document.getElementById('insightsBtn').disabled = false;
+}
+
+async function doAlerts() {
+  document.getElementById('alertsBtn').disabled = true;
+  document.getElementById('alertsResults').innerHTML = '<div class="loading"><span class="spinner"></span>Running alert checks...</div>';
+  const res = await fetch('/api/alerts', {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({})});
+  const d = await res.json();
+  if (d.error) { document.getElementById('alertsResults').innerHTML = `<div class="empty-state"><div class="empty-text">${d.error}</div></div>`; document.getElementById('alertsBtn').disabled=false; return; }
+
+  const okItems    = d.alerts.filter(a => a.type === 'ok');
+  const warnItems  = d.alerts.filter(a => a.type === 'warn');
+  const infoItems  = d.alerts.filter(a => a.type === 'info');
+
+  document.getElementById('alertsResults').innerHTML = `
+    <div class="card">
+      <div style="display:flex;align-items:center;gap:16px;margin-bottom:16px">
+        <div style="font-size:13px;color:#888">Run at: <strong style="color:#ccc">${d.generated_at}</strong></div>
+        <div style="font-size:13px;color:#888">Dataset: <strong style="color:#ccc">${d.total_rows} rows</strong></div>
+      </div>
+      <div class="summary-pills">
+        <span class="pill pill-green">✓ ${okItems.length} OK</span>
+        <span class="pill pill-amber">⚠ ${warnItems.length} Warnings</span>
+        <span class="pill" style="background:#1d2d3d;color:#7dd3fc;border:1px solid #1e4d7b">ℹ ${infoItems.length} Info</span>
+      </div>
+    </div>
+
+    ${warnItems.length ? `<div class="card">
+      <div class="card-title" style="color:#fbbf24">⚠ Warnings — Action Required</div>
+      ${warnItems.map(a => `<div class="audit-item">
+        <span class="audit-warn">⚠</span>
+        <div>
+          <strong>${a.title}</strong>
+          <div class="audit-detail">${a.message}</div>
+          ${a.detail ? `<div class="audit-detail" style="margin-top:4px;color:#444">${a.detail}</div>` : ''}
+        </div>
+      </div>`).join('')}
+    </div>` : ''}
+
+    ${infoItems.length ? `<div class="card">
+      <div class="card-title" style="color:#7dd3fc">ℹ Info</div>
+      ${infoItems.map(a => `<div class="audit-item">
+        <span style="color:#7dd3fc;font-size:15px;flex-shrink:0">ℹ</span>
+        <div>
+          <strong>${a.title}</strong>
+          <div class="audit-detail">${a.message}</div>
+        </div>
+      </div>`).join('')}
+    </div>` : ''}
+
+    <div class="card">
+      <div class="card-title" style="color:#4ade80">✓ All Clear</div>
+      ${okItems.map(a => `<div class="audit-item">
+        <span class="audit-ok">✓</span>
+        <div>${a.message}</div>
+      </div>`).join('')}
+    </div>
+
+    <div class="card">
+      <div class="card-title">🔐 Integrity Checksum</div>
+      <p style="font-size:12px;color:#666;margin-bottom:8px">SHA-256 fingerprint — save this. A changed checksum on next run means data was modified.</p>
+      <div class="checksum-box">${d.checksum}</div>
+    </div>`;
+
+  document.getElementById('alertsBtn').disabled = false;
+}
+
+async function doAudit() {
+  document.getElementById('auditBtn').disabled = true;
+  document.getElementById('auditResults').innerHTML = '<div class="loading"><span class="spinner"></span>Running audit checks...</div>';
+  const res = await fetch('/api/audit', {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({})});
+  const d = await res.json();
+  if (d.error) { document.getElementById('auditResults').innerHTML = `<div class="empty-state"><div class="empty-text">${d.error}</div></div>`; document.getElementById('auditBtn').disabled=false; return; }
+  const scoreClass = d.health_score >= 80 ? 'score-good' : d.health_score >= 60 ? 'score-warn' : 'score-bad';
+  document.getElementById('auditResults').innerHTML = `
+    <div class="card">
+      <div class="audit-score">
+        <div class="score-circle ${scoreClass}">${d.health_score}%</div>
+        <div class="score-meta">
+          <strong style="color:#fff;font-size:15px">Dataset Health Score</strong><br>
+          Generated: ${d.generated_at}<br>
+          Total rows: ${d.total_rows}<br>
+          Checks: ${d.passed.length + d.warnings.length + d.failures.length} total
+        </div>
+      </div>
+      <div class="summary-pills">
+        <span class="pill pill-green">✓ ${d.passed.length} Passed</span>
+        <span class="pill pill-amber">⚠ ${d.warnings.length} Warnings</span>
+        <span class="pill pill-red">✗ ${d.failures.length} Failures</span>
+      </div>
+    </div>
+
+    ${d.failures.length ? `<div class="card">
+      <div class="card-title" style="color:#f87171">✗ Failures</div>
+      <div class="audit-section">${d.failures.map(f=>`
+        <div class="audit-item"><span class="audit-fail">✗</span>
+        <div><strong>${f.check}</strong> — ${f.count} issue(s)
+          ${f.detail ? `<div class="audit-detail">${f.detail.slice(0,3).map(x=>typeof x==='string'?x:JSON.stringify(x)).join(' · ')}</div>` : ''}
+        </div></div>`).join('')}
+      </div></div>` : ''}
+
+    ${d.warnings.length ? `<div class="card">
+      <div class="card-title" style="color:#fbbf24">⚠ Warnings</div>
+      <div class="audit-section">${d.warnings.map(w=>`
+        <div class="audit-item"><span class="audit-warn">⚠</span>
+        <div><strong>${w.check}</strong> — ${w.count} issue(s)
+          ${w.detail ? `<div class="audit-detail">${w.detail.slice(0,3).map(x=>typeof x==='string'?x:JSON.stringify(x)).join(' · ')}</div>` : ''}
+        </div></div>`).join('')}
+      </div></div>` : ''}
+
+    <div class="card">
+      <div class="card-title" style="color:#4ade80">✓ Passed</div>
+      <div class="audit-section">${d.passed.map(p=>`
+        <div class="audit-item"><span class="audit-ok">✓</span><div>${p}</div></div>`).join('')}
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">🔐 Data Integrity Checksum</div>
+      <p style="font-size:12px;color:#666;margin-bottom:8px">SHA-256 fingerprint of your dataset. Save this. If it changes on the next run, your data was modified.</p>
+      <div class="checksum-box">${d.checksum}</div>
+    </div>`;
+  document.getElementById('auditBtn').disabled = false;
+}
+
+// Load top 10 on first visit to top page
+document.getElementById('page-top').addEventListener('click', ()=>{}, {once:true});
+</script>
+</body>
+</html>

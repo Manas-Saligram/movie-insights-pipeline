@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Movie Insights Dashboard</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.0/chart.umd.min.js"></script>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body { font-family: Arial, sans-serif; background: #0f1117; color: #e0e0e0; padding: 24px; }
+  h1 { font-size: 24px; color: #fff; margin-bottom: 4px; }
+  .subtitle { font-size: 13px; color: #888; margin-bottom: 24px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px; margin-bottom: 24px; }
+  .stat-card { background: #1a1d27; border-radius: 12px; padding: 20px; border: 1px solid #2a2d3a; }
+  .stat-label { font-size: 12px; color: #888; margin-bottom: 6px; text-transform: uppercase; letter-spacing: 0.5px; }
+  .stat-value { font-size: 28px; font-weight: 700; color: #fff; }
+  .stat-sub { font-size: 12px; color: #666; margin-top: 4px; }
+  .charts-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 24px; }
+  .chart-card { background: #1a1d27; border-radius: 12px; padding: 20px; border: 1px solid #2a2d3a; }
+  .chart-title { font-size: 14px; font-weight: 600; color: #ccc; margin-bottom: 16px; }
+  .table-card { background: #1a1d27; border-radius: 12px; padding: 20px; border: 1px solid #2a2d3a; margin-bottom: 16px; }
+  table { width: 100%; border-collapse: collapse; }
+  th { font-size: 11px; color: #888; text-transform: uppercase; letter-spacing: 0.5px; padding: 8px 12px; text-align: left; border-bottom: 1px solid #2a2d3a; }
+  td { font-size: 13px; padding: 10px 12px; border-bottom: 1px solid #1e2130; }
+  tr:last-child td { border-bottom: none; }
+  tr:hover td { background: #1e2130; }
+  .badge { display: inline-block; padding: 2px 8px; border-radius: 99px; font-size: 11px; font-weight: 600; }
+  .badge-r { background: #3d1515; color: #f87171; }
+  .badge-pg13 { background: #1d2d3d; color: #60a5fa; }
+  .badge-pg { background: #1d3d2d; color: #4ade80; }
+  .badge-g { background: #2d2d1d; color: #fbbf24; }
+  .badge-other { background: #2a2d3a; color: #888; }
+  .alert-item { display: flex; align-items: flex-start; gap: 10px; padding: 10px 0; border-bottom: 1px solid #2a2d3a; font-size: 13px; }
+  .alert-item:last-child { border-bottom: none; }
+  .alert-ok { color: #4ade80; }
+  .alert-warn { color: #fbbf24; }
+  .alert-info { color: #60a5fa; }
+  .timestamp { font-size: 11px; color: #555; margin-top: 16px; text-align: right; }
+  @media (max-width: 768px) { .charts-grid { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+
+<h1>Movie Insights Dashboard</h1>
+<p class="subtitle">IMDB Top 250 — Analysis powered by Claude Desktop</p>
+
+<div class="grid">
+  <div class="stat-card">
+    <div class="stat-label">Total Movies</div>
+    <div class="stat-value">250</div>
+    <div class="stat-sub">IMDB Top 250</div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-label">Avg Votes</div>
+    <div class="stat-value">754K</div>
+    <div class="stat-sub">per movie</div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-label">Avg Budget</div>
+    <div class="stat-value">$177M</div>
+    <div class="stat-sub">across all movies</div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-label">Avg Runtime</div>
+    <div class="stat-value">132 min</div>
+    <div class="stat-sub">~2hrs 12min</div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-label">Top Genre</div>
+    <div class="stat-value">Drama</div>
+    <div class="stat-sub">184 movies</div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-label">Data Alerts</div>
+    <div class="stat-value" style="color:#fbbf24">3</div>
+    <div class="stat-sub">budget anomalies</div>
+  </div>
+</div>
+
+<div class="charts-grid">
+  <div class="chart-card">
+    <div class="chart-title">Top 10 Genres by Movie Count</div>
+    <canvas id="genreChart" height="220"></canvas>
+  </div>
+  <div class="chart-card">
+    <div class="chart-title">Content Rating Distribution</div>
+    <canvas id="ratingChart" height="220"></canvas>
+  </div>
+  <div class="chart-card">
+    <div class="chart-title">Runtime Sweet Spot (Avg Votes)</div>
+    <canvas id="runtimeChart" height="220"></canvas>
+  </div>
+  <div class="chart-card">
+    <div class="chart-title">Avg Votes by Content Rating</div>
+    <canvas id="votesRatingChart" height="220"></canvas>
+  </div>
+</div>
+
+<div class="table-card">
+  <div class="chart-title">Top 10 Most Voted Movies</div>
+  <table>
+    <thead><tr><th>#</th><th>Title</th><th>Rating</th><th>Votes</th><th>Budget</th><th>Runtime</th></tr></thead>
+    <tbody>
+      <tr><td>1</td><td>The Shawshank Redemption</td><td><span class="badge badge-r">R</span></td><td>3,165,999</td><td>$25M</td><td>142 min</td></tr>
+      <tr><td>2</td><td>The Dark Knight</td><td><span class="badge badge-pg13">PG-13</span></td><td>3,143,484</td><td>$185M</td><td>152 min</td></tr>
+      <tr><td>3</td><td>Inception</td><td><span class="badge badge-pg13">PG-13</span></td><td>2,794,647</td><td>$160M</td><td>148 min</td></tr>
+      <tr><td>4</td><td>Fight Club</td><td><span class="badge badge-r">R</span></td><td>2,583,176</td><td>$63M</td><td>139 min</td></tr>
+      <tr><td>5</td><td>Interstellar</td><td><span class="badge badge-pg13">PG-13</span></td><td>2,493,455</td><td>$165M</td><td>169 min</td></tr>
+      <tr><td>6</td><td>The Godfather</td><td><span class="badge badge-r">R</span></td><td>2,211,268</td><td>$6M</td><td>175 min</td></tr>
+      <tr><td>7</td><td>Forrest Gump</td><td><span class="badge badge-pg">PG</span></td><td>2,196,233</td><td>$55M</td><td>142 min</td></tr>
+      <tr><td>8</td><td>The Matrix</td><td><span class="badge badge-r">R</span></td><td>2,109,319</td><td>$63M</td><td>136 min</td></tr>
+      <tr><td>9</td><td>The Lord of the Rings: The Return of the King</td><td><span class="badge badge-pg13">PG-13</span></td><td>1,983,493</td><td>$94M</td><td>201 min</td></tr>
+      <tr><td>10</td><td>Pulp Fiction</td><td><span class="badge badge-r">R</span></td><td>2,419,762</td><td>$8M</td><td>154 min</td></tr>
+    </tbody>
+  </table>
+</div>
+
+<div class="table-card">
+  <div class="chart-title">⚠ Data Alerts</div>
+  <div class="alert-item">
+    <span class="alert-warn">⚠</span>
+    <span><strong>Budget Anomaly:</strong> Ah-ga-ssi — $10,000,000,000 budget detected. Likely Korean Won not converted to USD.</span>
+  </div>
+  <div class="alert-item">
+    <span class="alert-warn">⚠</span>
+    <span><strong>Budget Anomaly:</strong> Dangal — $700,000,000 budget detected. Likely Indian Rupees not converted to USD.</span>
+  </div>
+  <div class="alert-item">
+    <span class="alert-warn">⚠</span>
+    <span><strong>Budget Anomaly:</strong> Kimi no na wa. — $370,000,000 budget detected. Likely Japanese Yen not converted to USD.</span>
+  </div>
+  <div class="alert-item">
+    <span class="alert-ok">✓</span>
+    <span>No duplicate titles found across 250 movies</span>
+  </div>
+  <div class="alert-item">
+    <span class="alert-ok">✓</span>
+    <span>No missing required fields detected</span>
+  </div>
+  <div class="alert-item">
+    <span class="alert-info">ℹ</span>
+    <span>Data integrity SHA-256 checksum recorded for tamper detection</span>
+  </div>
+</div>
+
+<div class="timestamp">Dashboard generated: <span id="ts"></span></div>
+
+<script>
+document.getElementById('ts').textContent = new Date().toLocaleString();
+
+const chartDefaults = {
+  plugins: { legend: { display: false } },
+  scales: {
+    x: { ticks: { color: '#888', font: { size: 11 } }, grid: { color: '#2a2d3a' } },
+    y: { ticks: { color: '#888', font: { size: 11 } }, grid: { color: '#2a2d3a' } }
+  }
+};
+
+// Genre chart
+new Chart(document.getElementById('genreChart'), {
+  type: 'bar',
+  data: {
+    labels: ['Drama','Adventure','Crime','Action','Comedy','Mystery','Thriller','Biography','Animation','War'],
+    datasets: [{ data: [184,63,55,49,45,32,28,27,27,25],
+      backgroundColor: '#6366f1', borderRadius: 4 }]
+  },
+  options: { ...chartDefaults, indexAxis: 'y' }
+});
+
+// Rating pie
+new Chart(document.getElementById('ratingChart'), {
+  type: 'doughnut',
+  data: {
+    labels: ['R','PG','PG-13','Not Rated','Approved','G','Other'],
+    datasets: [{ data: [102,37,34,24,22,18,13],
+      backgroundColor: ['#f87171','#4ade80','#60a5fa','#a78bfa','#fb923c','#fbbf24','#6b7280'],
+      borderWidth: 0 }]
+  },
+  options: { plugins: { legend: { display: true, position: 'right', labels: { color: '#888', font: { size: 11 }, boxWidth: 12 } } } }
+});
+
+// Runtime chart
+new Chart(document.getElementById('runtimeChart'), {
+  type: 'bar',
+  data: {
+    labels: ['<90 min','90-120','120-150','150-180','>180 min'],
+    datasets: [{ data: [363072, 696834, 784321, 937419, 794513],
+      backgroundColor: ['#6b7280','#818cf8','#6366f1','#4f46e5','#4338ca'], borderRadius: 4 }]
+  },
+  options: chartDefaults
+});
+
+// Votes by rating
+new Chart(document.getElementById('votesRatingChart'), {
+  type: 'bar',
+  data: {
+    labels: ['G','PG','PG-13','R'],
+    datasets: [{ data: [658871, 662581, 1216030, 972849],
+      backgroundColor: ['#fbbf24','#4ade80','#60a5fa','#f87171'], borderRadius: 4 }]
+  },
+  options: chartDefaults
+});
+</script>
+</body>
+</html>
