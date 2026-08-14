@@ -2,9 +2,31 @@ from flask import Flask, render_template, request, jsonify
 import csv, ast, json, hashlib, statistics
 from collections import defaultdict, Counter
 from datetime import datetime
+from security import (
+    validate_and_sanitise, log_ai_call, get_ai_audit_trail,
+    apply_security_headers, rate_limit, log_security_event,
+    get_security_events, scan_dependencies, detect_prompt_injection
+)
 
 app = Flask(__name__)
 DATA_FILE = "movies.csv"
+
+# Apply security headers to every response
+app.after_request(apply_security_headers)
+
+# Global error handler — never leak stack traces
+@app.errorhandler(Exception)
+def handle_error(e):
+    log_security_event('UNHANDLED_ERROR', {'error': str(e)[:100]})
+    return jsonify({'error': 'An internal error occurred', 'code': 500}), 500
+
+@app.errorhandler(404)
+def not_found(e):
+    return jsonify({'error': 'Endpoint not found'}), 404
+
+@app.errorhandler(429)
+def rate_limited(e):
+    return jsonify({'error': 'Rate limit exceeded'}), 429
 
 def load_data():
     try:
@@ -24,10 +46,16 @@ def index():
     return render_template('index.html')
 
 @app.route('/api/search', methods=['POST'])
+@rate_limit('search')
 def search():
-    query = request.json.get('query', '').lower()
+    raw = request.json.get('query', '')
+    clean, err = validate_and_sanitise(raw, 'query')
+    if err:
+        log_ai_call('/api/search', raw, 'BLOCKED', blocked=True)
+        return jsonify(err), 400
+    log_ai_call('/api/search', clean, 'search executed')
     rows = load_data()
-    matches = [r for r in rows if query in r['title'].lower()][:8]
+    matches = [r for r in rows if clean.lower() in r['title'].lower()][:8]
     result = []
     for r in matches:
         result.append({
@@ -661,5 +689,87 @@ def audit():
         'failures': failed
     })
 
+
+# ─────────────────────────────────────────────
+# SECURITY DASHBOARD ROUTES
+# ─────────────────────────────────────────────
+
+@app.route('/api/security/test-injection', methods=['POST'])
+@rate_limit('default')
+def test_injection():
+    """Test any text for prompt injection patterns."""
+    raw = request.json.get('text', '')
+    clean, err = validate_and_sanitise(raw, 'text', max_length=1000)
+    result = detect_prompt_injection(raw)  # test on original
+    log_ai_call('/api/security/test-injection', raw[:100], result)
+    return jsonify({
+        'input':       raw[:200],
+        'sanitised':   (clean or '')[:200],
+        'is_safe':     result['is_safe'],
+        'risk_level':  result['risk_level'],
+        'matches':     result['matches'][:10],
+        'explanation': 'Input was blocked' if not result['is_safe'] else 'Input passed all checks'
+    })
+
+@app.route('/api/security/audit-trail', methods=['POST'])
+@rate_limit('audit')
+def ai_audit_trail():
+    """Returns the AI decision audit trail."""
+    limit = min(int(request.json.get('limit', 20)), 100)
+    trail = get_ai_audit_trail(limit)
+    return jsonify({
+        'total_entries': len(trail),
+        'entries': trail
+    })
+
+@app.route('/api/security/events', methods=['POST'])
+@rate_limit('audit')
+def security_events():
+    """Returns security event log."""
+    limit = min(int(request.json.get('limit', 20)), 100)
+    events = get_security_events(limit)
+    counts = Counter(e['event_type'] for e in get_security_events(500))
+    return jsonify({
+        'total_events': len(get_security_events(500)),
+        'event_counts': dict(counts.most_common()),
+        'recent_events': events
+    })
+
+@app.route('/api/security/dependency-scan', methods=['POST'])
+@rate_limit('audit')
+def dependency_scan():
+    """Scans installed packages for known vulnerabilities."""
+    results = scan_dependencies()
+    ok      = [r for r in results if r['status'] == 'ok']
+    flagged = [r for r in results if r['status'] == 'check']
+    return jsonify({
+        'scanned_at':    datetime.now().strftime('%Y-%m-%d %H:%M:%S'),
+        'total_packages': len(results),
+        'ok_count':      len(ok),
+        'flagged_count': len(flagged),
+        'packages':      results
+    })
+
+@app.route('/api/security/headers', methods=['POST'])
+def security_headers_check():
+    """Returns active security headers for this app."""
+    from security import SECURITY_HEADERS
+    return jsonify({
+        'headers': SECURITY_HEADERS,
+        'count': len(SECURITY_HEADERS),
+        'explanation': {
+            'X-Content-Type-Options':    'Prevents MIME type sniffing (OWASP A05)',
+            'X-Frame-Options':           'Prevents clickjacking attacks',
+            'X-XSS-Protection':          'Enables browser XSS filter',
+            'Content-Security-Policy':   'Controls resource loading (prevents XSS)',
+            'Referrer-Policy':           'Controls referrer information leakage',
+            'Permissions-Policy':        'Restricts browser feature access',
+            'Cache-Control':             'Prevents sensitive data caching',
+            'Strict-Transport-Security': 'Forces HTTPS connections',
+        }
+    })
+
+
 if __name__ == '__main__':
-    app.run(debug=True, port=5000)
+    app.run(debug=True, port=5000, threaded=True)
+
